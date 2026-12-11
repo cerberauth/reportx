@@ -3,6 +3,8 @@
 A Go library for transforming raw DAST tool findings into standardized report output.
 Import it into OWASP ZAP wrappers, Nuclei post-processors, or custom scanners.
 
+📖 Documentation: [www.cerberauth.com/docs/libraries/reportx/](https://www.cerberauth.com/docs/libraries/reportx/)
+
 ## Installation
 
 ```bash
