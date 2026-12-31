@@ -21,6 +21,10 @@ deduped := dedup.Deduplicate(findings)
 
 The input slice is not modified. Findings with pre-existing `FingerprintHash` values are used as-is; fingerprints are only computed for findings where `FingerprintHash` is empty.
 
+## Which duplicate is kept
+
+The most confident one, at the position of the first. It keeps its own severity: a confirmed `low` replaces a tentative `critical`. Among equally confident duplicates the most severe wins, then the first. A finding with no confidence ranks between `confirmed` and `firm`. A duplicate whose status differs from the one kept never replaces it.
+
 ## Fingerprint inputs
 
 A SHA-256 fingerprint is computed from three fields, all normalized to lowercase:

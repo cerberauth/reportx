@@ -65,17 +65,18 @@ type gitlabMessage struct {
 }
 
 type gitlabVuln struct {
-	ID          string             `json:"id"`
-	Name        string             `json:"name,omitempty"`
-	Description string             `json:"description,omitempty"`
-	Severity    string             `json:"severity"`
-	Solution    string             `json:"solution,omitempty"`
-	Identifiers []gitlabIdentifier `json:"identifiers"`
-	CVSSVectors []gitlabCVSS       `json:"cvss_vectors,omitempty"`
-	Links       []gitlabLink       `json:"links,omitempty"`
-	Flags       []gitlabFlag       `json:"flags,omitempty"`
-	Evidence    *gitlabEvidence    `json:"evidence,omitempty"`
-	Location    gitlabLocation     `json:"location"`
+	ID          string                  `json:"id"`
+	Name        string                  `json:"name,omitempty"`
+	Description string                  `json:"description,omitempty"`
+	Severity    string                  `json:"severity"`
+	Solution    string                  `json:"solution,omitempty"`
+	Identifiers []gitlabIdentifier      `json:"identifiers"`
+	CVSSVectors []gitlabCVSS            `json:"cvss_vectors,omitempty"`
+	Links       []gitlabLink            `json:"links,omitempty"`
+	Flags       []gitlabFlag            `json:"flags,omitempty"`
+	Evidence    *gitlabEvidence         `json:"evidence,omitempty"`
+	Location    gitlabLocation          `json:"location"`
+	Details     map[string]gitlabDetail `json:"details,omitempty"`
 }
 
 type gitlabIdentifier struct {
@@ -94,6 +95,12 @@ type gitlabLink struct {
 	URL string `json:"url"`
 }
 
+type gitlabDetail struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
+
 type gitlabFlag struct {
 	Type        string `json:"type"`
 	Origin      string `json:"origin"`
@@ -108,9 +115,17 @@ type gitlabLocation struct {
 }
 
 type gitlabEvidence struct {
-	Source   *gitlabEvidenceSource `json:"source,omitempty"`
-	Request  *gitlabHTTPRequest    `json:"request,omitempty"`
-	Response *gitlabHTTPResponse   `json:"response,omitempty"`
+	Source             *gitlabEvidenceSource     `json:"source,omitempty"`
+	Summary            string                    `json:"summary,omitempty"`
+	Request            *gitlabHTTPRequest        `json:"request,omitempty"`
+	Response           *gitlabHTTPResponse       `json:"response,omitempty"`
+	SupportingMessages []gitlabSupportingMessage `json:"supporting_messages,omitempty"`
+}
+
+type gitlabSupportingMessage struct {
+	Name     string              `json:"name"`
+	Request  *gitlabHTTPRequest  `json:"request,omitempty"`
+	Response *gitlabHTTPResponse `json:"response,omitempty"`
 }
 
 type gitlabEvidenceSource struct {
@@ -211,27 +226,39 @@ func gitlabEvidenceFor(fi reportx.Finding, tool string) *gitlabEvidence {
 	if !ok || ev == nil {
 		return nil
 	}
-	out := &gitlabEvidence{Source: &gitlabEvidenceSource{ID: gitlabSlug(tool), Name: tool}}
+	out := &gitlabEvidence{Source: &gitlabEvidenceSource{ID: gitlabSlug(tool), Name: tool}, Summary: ev.Summary}
+	out.Request, out.Response = gitlabExchange(ev)
+	if ev.Baseline != nil {
+		if request, response := gitlabExchange(ev.Baseline); request != nil || response != nil {
+			out.SupportingMessages = []gitlabSupportingMessage{{Name: "Baseline", Request: request, Response: response}}
+		}
+	}
+	if out.Summary == "" && out.Request == nil && out.Response == nil {
+		return nil
+	}
+	return out
+}
+
+func gitlabExchange(ev *evidence.HTTPEvidence) (*gitlabHTTPRequest, *gitlabHTTPResponse) {
+	var request *gitlabHTTPRequest
 	if ev.RequestMethod != "" && ev.RequestURL != "" {
-		out.Request = &gitlabHTTPRequest{
+		request = &gitlabHTTPRequest{
 			Headers: gitlabHeaders(ev.RequestHeaders),
 			Method:  ev.RequestMethod,
 			URL:     ev.RequestURL,
 			Body:    string(ev.RequestBody),
 		}
 	}
+	var response *gitlabHTTPResponse
 	if ev.ResponseStatus != 0 {
-		out.Response = &gitlabHTTPResponse{
+		response = &gitlabHTTPResponse{
 			Headers:      gitlabHeaders(ev.ResponseHeaders),
 			ReasonPhrase: http.StatusText(ev.ResponseStatus),
 			StatusCode:   ev.ResponseStatus,
 			Body:         string(ev.ResponseBody),
 		}
 	}
-	if out.Request == nil && out.Response == nil {
-		return nil
-	}
-	return out
+	return request, response
 }
 
 func gitlabLocationFor(fi reportx.Finding) gitlabLocation {
@@ -301,6 +328,9 @@ func (f *GitLabFormatter) Format(r *reportx.Report) ([]byte, error) {
 		}
 		if fi.CVSS40Vector != "" {
 			v.CVSSVectors = append(v.CVSSVectors, gitlabCVSS{Vendor: tool, Vector: fi.CVSS40Vector})
+		}
+		if fi.Confidence != "" {
+			v.Details = map[string]gitlabDetail{"confidence": {Name: "Confidence", Type: textAlias, Value: string(fi.Confidence)}}
 		}
 		if fi.Status == reportx.StatusFalsePositive {
 			v.Flags = append(v.Flags, gitlabFlag{

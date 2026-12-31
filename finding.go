@@ -1,6 +1,9 @@
 package reportx
 
-import "time"
+import (
+	"cmp"
+	"time"
+)
 
 type Severity string
 
@@ -11,6 +14,29 @@ const (
 	SeverityLow      Severity = "low"
 	SeverityInfo     Severity = "info"
 )
+
+// Compare returns -1, 0 or +1 as s is less severe than, as severe as or more
+// severe than other. An unknown severity comes last.
+func (s Severity) Compare(other Severity) int {
+	return cmp.Compare(s.rank(), other.rank())
+}
+
+func (s Severity) rank() int {
+	switch s {
+	case SeverityInfo:
+		return 1
+	case SeverityLow:
+		return 2
+	case SeverityMedium:
+		return 3
+	case SeverityHigh:
+		return 4
+	case SeverityCritical:
+		return 5
+	default:
+		return 0
+	}
+}
 
 type Status string
 
@@ -53,6 +79,26 @@ func (c Confidence) AtLeast(min Confidence) bool {
 		return true
 	}
 	return c.rank() >= min.rank()
+}
+
+// Compare returns -1, 0 or +1 as c is less certain than, as certain as or more
+// certain than other, to order findings. An unspecified confidence passes every
+// filter, so it comes between confirmed and firm.
+func (c Confidence) Compare(other Confidence) int {
+	return cmp.Compare(c.order(), other.order())
+}
+
+func (c Confidence) order() int {
+	switch c {
+	case ConfidenceTentative:
+		return 1
+	case ConfidenceFirm:
+		return 2
+	case ConfidenceConfirmed:
+		return 4
+	default:
+		return 3
+	}
 }
 
 type Evidence interface {

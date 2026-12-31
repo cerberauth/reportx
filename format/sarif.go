@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/cerberauth/reportx"
+	"github.com/cerberauth/reportx/evidence"
 )
 
 type SARIFFormatter struct{}
@@ -71,7 +73,54 @@ type sarifResult struct {
 	Message             sarifMessage      `json:"message"`
 	Locations           []sarifLocation   `json:"locations,omitempty"`
 	PartialFingerprints map[string]string `json:"partialFingerprints,omitempty"`
+	WebRequest          *sarifWebRequest  `json:"webRequest,omitempty"`
+	WebResponse         *sarifWebResponse `json:"webResponse,omitempty"`
 	Properties          map[string]any    `json:"properties,omitempty"`
+}
+
+type sarifWebRequest struct {
+	Method  string            `json:"method,omitempty"`
+	Target  string            `json:"target,omitempty"`
+	Headers map[string]string `json:"headers,omitempty"`
+	Body    *sarifMessage     `json:"body,omitempty"`
+}
+
+type sarifWebResponse struct {
+	StatusCode int               `json:"statusCode,omitempty"`
+	Headers    map[string]string `json:"headers,omitempty"`
+	Body       *sarifMessage     `json:"body,omitempty"`
+}
+
+type sarifExchange struct {
+	Request  *sarifWebRequest  `json:"webRequest,omitempty"`
+	Response *sarifWebResponse `json:"webResponse,omitempty"`
+}
+
+func toSARIFExchange(ev *evidence.HTTPEvidence) sarifExchange {
+	headers := func(h map[string][]string) map[string]string {
+		if len(h) == 0 {
+			return nil
+		}
+		joined := make(map[string]string, len(h))
+		for name, values := range h {
+			joined[name] = strings.Join(values, ", ")
+		}
+		return joined
+	}
+	body := func(b []byte) *sarifMessage {
+		if len(b) == 0 {
+			return nil
+		}
+		return &sarifMessage{Text: string(b)}
+	}
+	var out sarifExchange
+	if ev.RequestMethod != "" || ev.RequestURL != "" {
+		out.Request = &sarifWebRequest{Method: ev.RequestMethod, Target: ev.RequestURL, Headers: headers(ev.RequestHeaders), Body: body(ev.RequestBody)}
+	}
+	if ev.ResponseStatus != 0 {
+		out.Response = &sarifWebResponse{StatusCode: ev.ResponseStatus, Headers: headers(ev.ResponseHeaders), Body: body(ev.ResponseBody)}
+	}
+	return out
 }
 
 type sarifLocation struct {
@@ -187,6 +236,13 @@ func (f *SARIFFormatter) Format(r *reportx.Report) ([]byte, error) {
 			props["security-severity"] = fmt.Sprintf("%.1f", finding.CVSS40Score)
 		} else if finding.CVSS31Score > 0 {
 			props["security-severity"] = fmt.Sprintf("%.1f", finding.CVSS31Score)
+		}
+		if ev, ok := finding.Evidence.(*evidence.HTTPEvidence); ok && ev != nil {
+			exchange := toSARIFExchange(ev)
+			result.WebRequest, result.WebResponse = exchange.Request, exchange.Response
+			if ev.Baseline != nil {
+				props["baseline"] = toSARIFExchange(ev.Baseline)
+			}
 		}
 		if len(props) > 0 {
 			result.Properties = props

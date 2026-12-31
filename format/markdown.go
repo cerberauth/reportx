@@ -3,6 +3,7 @@ package format
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -31,6 +32,16 @@ var severityOrder = []reportx.Severity{
 	reportx.SeverityMedium,
 	reportx.SeverityLow,
 	reportx.SeverityInfo,
+}
+
+// findingsBySeverity returns the findings of severity s, the most confident
+// first.
+func findingsBySeverity(r *reportx.Report, s reportx.Severity) []reportx.Finding {
+	band := r.FindingsBySeverity(s)
+	slices.SortStableFunc(band, func(a, b reportx.Finding) int {
+		return b.Confidence.Compare(a.Confidence)
+	})
+	return band
 }
 
 func capitalize(s string) string {
@@ -67,7 +78,7 @@ func (f *MarkdownFormatter) Format(r *reportx.Report) ([]byte, error) {
 	writeScanStatusMD(&buf, r)
 
 	for _, sev := range severityOrder {
-		band := r.FindingsBySeverity(sev)
+		band := findingsBySeverity(r, sev)
 		if len(band) == 0 {
 			continue
 		}
@@ -155,19 +166,10 @@ func writeFindingMD(buf *bytes.Buffer, f reportx.Finding, referrerTag string) {
 	case *evidence.HTTPEvidence:
 		if !ev.IsEmpty() {
 			buf.WriteString("<details><summary>Evidence</summary>\n\n")
-			if ev.HasStructured() {
-				writeMarkdownEvidenceStructured(buf, ev)
-			} else {
-				if ev.RawRequest != "" {
-					buf.WriteString("```http\n")
-					buf.WriteString(ev.RawRequest)
-					buf.WriteString("\n```\n\n")
-				}
-				if ev.RawResponse != "" {
-					buf.WriteString("```http\n")
-					buf.WriteString(ev.RawResponse)
-					buf.WriteString("\n```\n\n")
-				}
+			writeMarkdownExchange(buf, ev)
+			if ev.Baseline != nil && !ev.Baseline.IsEmpty() {
+				buf.WriteString("**Baseline**\n\n")
+				writeMarkdownExchange(buf, ev.Baseline)
 			}
 			buf.WriteString("</details>\n\n")
 		}
@@ -176,6 +178,23 @@ func writeFindingMD(buf *bytes.Buffer, f reportx.Finding, referrerTag string) {
 			buf.WriteString("<details><summary>Evidence</summary>\n\n")
 			writeMarkdownEvidenceCustom(buf, ev)
 			buf.WriteString("</details>\n\n")
+		}
+	}
+}
+
+func writeMarkdownExchange(buf *bytes.Buffer, ev *evidence.HTTPEvidence) {
+	if ev.Summary != "" {
+		fmt.Fprintf(buf, "%s\n\n", ev.Summary)
+	}
+	if ev.HasStructured() {
+		writeMarkdownEvidenceStructured(buf, ev)
+		return
+	}
+	for _, raw := range []string{ev.RawRequest, ev.RawResponse} {
+		if raw != "" {
+			buf.WriteString("```http\n")
+			buf.WriteString(raw)
+			buf.WriteString("\n```\n\n")
 		}
 	}
 }
@@ -195,27 +214,16 @@ func writeMarkdownEvidenceCustom(buf *bytes.Buffer, e *evidence.CustomEvidence) 
 
 func writeMarkdownEvidenceStructured(buf *bytes.Buffer, e *evidence.HTTPEvidence) {
 	if e.RequestMethod != "" || e.RequestURL != "" {
-		fmt.Fprintf(buf, "```http\n%s %s\n```\n\n", e.RequestMethod, e.RequestURL)
+		fmt.Fprintf(buf, "```http\n%s %s\n%s```\n\n", e.RequestMethod, e.RequestURL, headerLines(e.RequestHeaders))
+	}
+	if len(e.RequestBody) > 0 {
+		fmt.Fprintf(buf, "```\n%s\n```\n\n", string(e.RequestBody))
 	}
 	if e.ResponseStatus != 0 {
 		fmt.Fprintf(buf, "```\nHTTP %d\n```\n\n", e.ResponseStatus)
 	}
 	if len(e.ResponseHeaders) > 0 {
-		buf.WriteString("```\n")
-		keys := make([]string, 0, len(e.ResponseHeaders))
-		for k := range e.ResponseHeaders {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			for _, v := range e.ResponseHeaders[k] {
-				fmt.Fprintf(buf, "%s: %s\n", k, v)
-			}
-		}
-		buf.WriteString("```\n\n")
-	}
-	if len(e.RequestBody) > 0 {
-		fmt.Fprintf(buf, "```\n%s\n```\n\n", string(e.RequestBody))
+		fmt.Fprintf(buf, "```\n%s```\n\n", headerLines(e.ResponseHeaders))
 	}
 	if len(e.ResponseBody) > 0 {
 		fmt.Fprintf(buf, "```\n%s\n```\n\n", string(e.ResponseBody))

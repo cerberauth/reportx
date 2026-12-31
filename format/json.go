@@ -15,11 +15,12 @@ func NewJSONFormatter() *JSONFormatter { return &JSONFormatter{} }
 // ReportSchemaURL and FindingSchemaURL point at the JSON Schemas published
 // for reportx's JSON and JSONL output on schemas.cerberauth.com.
 const (
-	ReportSchemaURL  = "https://schemas.cerberauth.com/reportx/v0.5.0/report.schema.json"
-	FindingSchemaURL = "https://schemas.cerberauth.com/reportx/v0.5.0/finding.schema.json"
+	ReportSchemaURL  = "https://schemas.cerberauth.com/reportx/v0.6.0/report.schema.json"
+	FindingSchemaURL = "https://schemas.cerberauth.com/reportx/v0.6.0/finding.schema.json"
 )
 
 type jsonEvidence struct {
+	Summary         string              `json:"evidence,omitempty" yaml:"evidence,omitempty"`
 	RawRequest      string              `json:"raw_request,omitempty" yaml:"raw_request,omitempty"`
 	RawResponse     string              `json:"raw_response,omitempty" yaml:"raw_response,omitempty"`
 	RequestMethod   string              `json:"request_method,omitempty" yaml:"request_method,omitempty"`
@@ -29,6 +30,22 @@ type jsonEvidence struct {
 	ResponseHeaders map[string][]string `json:"response_headers,omitempty" yaml:"response_headers,omitempty"`
 	RequestBody     string              `json:"request_body,omitempty" yaml:"request_body,omitempty"`
 	ResponseBody    string              `json:"response_body,omitempty" yaml:"response_body,omitempty"`
+	Baseline        *jsonEvidence       `json:"baseline,omitempty" yaml:"baseline,omitempty"`
+}
+
+func toJSONEvidence(ev *evidence.HTTPEvidence) *jsonEvidence {
+	return &jsonEvidence{
+		Summary:         ev.Summary,
+		RawRequest:      ev.RawRequest,
+		RawResponse:     ev.RawResponse,
+		RequestMethod:   ev.RequestMethod,
+		RequestURL:      ev.RequestURL,
+		RequestHeaders:  ev.RequestHeaders,
+		ResponseStatus:  ev.ResponseStatus,
+		ResponseHeaders: ev.ResponseHeaders,
+		RequestBody:     string(ev.RequestBody),
+		ResponseBody:    string(ev.ResponseBody),
+	}
 }
 
 type jsonFinding struct {
@@ -141,17 +158,11 @@ func toJSONFinding(f reportx.Finding) jsonFinding {
 	switch ev := f.Evidence.(type) {
 	case *evidence.HTTPEvidence:
 		if !ev.IsEmpty() {
-			jf.Evidence = &jsonEvidence{
-				RawRequest:      ev.RawRequest,
-				RawResponse:     ev.RawResponse,
-				RequestMethod:   ev.RequestMethod,
-				RequestURL:      ev.RequestURL,
-				RequestHeaders:  ev.RequestHeaders,
-				ResponseStatus:  ev.ResponseStatus,
-				ResponseHeaders: ev.ResponseHeaders,
-				RequestBody:     string(ev.RequestBody),
-				ResponseBody:    string(ev.ResponseBody),
+			main := toJSONEvidence(ev)
+			if ev.Baseline != nil && !ev.Baseline.IsEmpty() {
+				main.Baseline = toJSONEvidence(ev.Baseline)
 			}
+			jf.Evidence = main
 		}
 	case *evidence.CustomEvidence:
 		if !ev.IsEmpty() {

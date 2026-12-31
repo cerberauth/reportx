@@ -110,8 +110,40 @@ func TestSARIFConfidenceRankAndProperties(t *testing.T) {
 
 func TestSchemaURLsUseBumpedVersion(t *testing.T) {
 	for _, u := range []string{format.ReportSchemaURL, format.FindingSchemaURL} {
-		if !strings.Contains(u, "/v0.5.0/") {
-			t.Errorf("schema URL %q not bumped to v0.5.0", u)
+		if !strings.Contains(u, "/v0.6.0/") {
+			t.Errorf("schema URL %q not bumped to v0.6.0", u)
+		}
+	}
+}
+
+func TestFindingsAreSortedBySeverityThenConfidence(t *testing.T) {
+	finding := func(title string, s reportx.Severity, c reportx.Confidence) reportx.Finding {
+		return reportx.Finding{ID: title, Title: title, Severity: s, Confidence: c}
+	}
+	r := &reportx.Report{Findings: []reportx.Finding{
+		finding("low-confirmed", reportx.SeverityLow, reportx.ConfidenceConfirmed),
+		finding("high-tentative", reportx.SeverityHigh, reportx.ConfidenceTentative),
+		finding("high-firm", reportx.SeverityHigh, reportx.ConfidenceFirm),
+		finding("high-unspecified", reportx.SeverityHigh, ""),
+		finding("high-confirmed", reportx.SeverityHigh, reportx.ConfidenceConfirmed),
+	}}
+	want := []string{"high-confirmed", "high-unspecified", "high-firm", "high-tentative", "low-confirmed"}
+	for name, f := range map[string]reportx.Formatter{
+		"terminal": format.NewTerminalFormatterNoColor(),
+		"markdown": format.NewMarkdownFormatter(),
+		"html":     format.NewHTMLFormatter(),
+	} {
+		out, err := f.Format(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := -1
+		for _, title := range want {
+			i := strings.Index(string(out), title)
+			if i <= last {
+				t.Errorf("%s: %s is out of order", name, title)
+			}
+			last = i
 		}
 	}
 }

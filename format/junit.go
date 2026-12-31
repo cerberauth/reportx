@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/cerberauth/reportx"
+	"github.com/cerberauth/reportx/evidence"
 )
 
 // JUnitFormatter renders a report as JUnit XML: one test suite for the scan
@@ -127,6 +128,9 @@ func junitFindingDetails(fi reportx.Finding) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Title: %s\n", fi.Title)
 	fmt.Fprintf(&b, "Severity: %s\n", fi.Severity)
+	if fi.Confidence != "" {
+		fmt.Fprintf(&b, "Confidence: %s\n", fi.Confidence)
+	}
 	if fi.CWEID != "" {
 		fmt.Fprintf(&b, "CWE: %s\n", fi.CWEID)
 	}
@@ -141,6 +145,12 @@ func junitFindingDetails(fi reportx.Finding) string {
 	}
 	if fi.Remediation != "" {
 		fmt.Fprintf(&b, "\nRemediation:\n%s\n", fi.Remediation)
+	}
+	if ev, ok := fi.Evidence.(*evidence.HTTPEvidence); ok && ev != nil {
+		writeTextExchange(&b, "Evidence", ev)
+		if ev.Baseline != nil {
+			writeTextExchange(&b, "Baseline", ev.Baseline)
+		}
 	}
 	if len(fi.References) > 0 {
 		b.WriteString("\nReferences:\n")

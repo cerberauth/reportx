@@ -110,3 +110,43 @@ func TestFingerprintIgnoresConfidence(t *testing.T) {
 		}
 	}
 }
+
+func TestDeduplicateKeepsTheMostConfident(t *testing.T) {
+	finding := func(id string, c reportx.Confidence, s reportx.Severity) reportx.Finding {
+		return reportx.Finding{ID: id, Confidence: c, Severity: s, CWEID: "CWE-79", URL: "https://example.com", Status: reportx.StatusActive}
+	}
+	mitigated := finding("mitigated", "", reportx.SeverityHigh)
+	mitigated.Status = reportx.StatusMitigated
+	cases := []struct {
+		name string
+		in   []reportx.Finding
+		want string
+	}{
+		{"more confident wins over more severe", []reportx.Finding{
+			finding("a", reportx.ConfidenceTentative, reportx.SeverityCritical),
+			finding("b", reportx.ConfidenceConfirmed, reportx.SeverityLow),
+		}, "b"},
+		{"equally confident, more severe wins", []reportx.Finding{
+			finding("a", reportx.ConfidenceFirm, reportx.SeverityLow),
+			finding("b", reportx.ConfidenceFirm, reportx.SeverityHigh),
+		}, "b"},
+		{"equal, first wins", []reportx.Finding{
+			finding("a", "", reportx.SeverityLow),
+			finding("b", "", reportx.SeverityLow),
+		}, "a"},
+		{"unspecified over firm", []reportx.Finding{
+			finding("a", reportx.ConfidenceFirm, reportx.SeverityLow),
+			finding("b", "", reportx.SeverityLow),
+		}, "b"},
+		{"another status never replaces", []reportx.Finding{
+			finding("a", reportx.ConfidenceFirm, reportx.SeverityLow),
+			mitigated,
+		}, "a"},
+	}
+	for _, tc := range cases {
+		got := dedup.Deduplicate(tc.in)
+		if len(got) != 1 || got[0].ID != tc.want {
+			t.Errorf("%s: got %+v, want %s", tc.name, got, tc.want)
+		}
+	}
+}

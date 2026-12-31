@@ -6,10 +6,10 @@
       <property name="title" value="Golden Report"></property>
     </properties>
     <testcase name="SQL Injection in login endpoint - https://api.example.com/auth/login (username)" classname="CWE-89" time="0">
-      <failure message="SQL Injection in login endpoint" type="critical">Title: SQL Injection in login endpoint&#xA;Severity: critical&#xA;CWE: CWE-89&#xA;URL: https://api.example.com/auth/login&#xA;Parameter: username&#xA;&#xA;Description:&#xA;The login endpoint is vulnerable to SQL injection via the username parameter.&#xA;&#xA;Remediation:&#xA;Use parameterized queries or prepared statements.&#xA;</failure>
+      <failure message="SQL Injection in login endpoint" type="critical">Title: SQL Injection in login endpoint&#xA;Severity: critical&#xA;CWE: CWE-89&#xA;URL: https://api.example.com/auth/login&#xA;Parameter: username&#xA;&#xA;Description:&#xA;The login endpoint is vulnerable to SQL injection via the username parameter.&#xA;&#xA;Remediation:&#xA;Use parameterized queries or prepared statements.&#xA;&#xA;Evidence:&#xA;POST https://api.example.com/auth/login&#xA;HTTP 500&#xA;</failure>
     </testcase>
     <testcase name="Reflected XSS in search parameter - https://api.example.com/search (q)" classname="CWE-79" time="0">
-      <failure message="Reflected XSS in search parameter" type="high">Title: Reflected XSS in search parameter&#xA;Severity: high&#xA;CWE: CWE-79&#xA;URL: https://api.example.com/search&#xA;Parameter: q&#xA;&#xA;Description:&#xA;User-supplied input in the &#39;q&#39; parameter is reflected without encoding.&#xA;&#xA;Remediation:&#xA;HTML-encode all output, apply Content-Security-Policy.&#xA;</failure>
+      <failure message="Reflected XSS in search parameter" type="high">Title: Reflected XSS in search parameter&#xA;Severity: high&#xA;CWE: CWE-79&#xA;URL: https://api.example.com/search&#xA;Parameter: q&#xA;&#xA;Description:&#xA;User-supplied input in the &#39;q&#39; parameter is reflected without encoding.&#xA;&#xA;Remediation:&#xA;HTML-encode all output, apply Content-Security-Policy.&#xA;&#xA;Evidence:&#xA;GET https://api.example.com/search?q=%3Cscript%3Ealert(1)%3C/script%3E&#xA;HTTP 200&#xA;</failure>
     </testcase>
     <testcase name="Path Traversal in file download - https://api.example.com/files/download (path)" classname="CWE-22" time="0">
       <skipped message="mitigated"></skipped>
@@ -33,7 +33,7 @@
       <system-out>Title: Informational: Server version disclosed in headers&#xA;Severity: info&#xA;URL: https://api.example.com/&#xA;&#xA;Description:&#xA;The Server HTTP response header discloses the web server version.&#xA;&#xA;Remediation:&#xA;Configure the web server to suppress or obfuscate the Server header.&#xA;</system-out>
     </testcase>
     <testcase name="Rich Finding - https://api.example.com/users?id=1 (id)" classname="CWE-89" time="0">
-      <failure message="Rich Finding" type="critical">Title: Rich Finding&#xA;Severity: critical&#xA;CWE: CWE-89&#xA;URL: https://api.example.com/users?id=1&#xA;Parameter: id&#xA;&#xA;Description:&#xA;SQL injection via the id parameter.&#xA;&#xA;Remediation:&#xA;Use parameterized queries.&#xA;&#xA;References:&#xA;https://example.com/advisory/42&#xA;</failure>
+      <failure message="Rich Finding" type="critical">Title: Rich Finding&#xA;Severity: critical&#xA;CWE: CWE-89&#xA;URL: https://api.example.com/users?id=1&#xA;Parameter: id&#xA;&#xA;Description:&#xA;SQL injection via the id parameter.&#xA;&#xA;Remediation:&#xA;Use parameterized queries.&#xA;&#xA;Evidence:&#xA;GET https://api.example.com/users?id=1%27&#xA;HTTP 500&#xA;&#xA;References:&#xA;https://example.com/advisory/42&#xA;</failure>
     </testcase>
     <testcase name="check-timeout - https://api.example.com/slow" classname="check-timeout" time="0">
       <error message="request timed out" type="scan_error">request timed out</error>
