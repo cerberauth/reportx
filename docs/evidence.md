@@ -14,6 +14,8 @@ Use when the finding was discovered via an HTTP request/response.
 
 ```go
 type HTTPEvidence struct {
+    Summary         string        // what the exchange shows
+    Baseline        *HTTPEvidence // the exchange it was compared to
     // Raw strings — full HTTP message text
     RawRequest  string
     RawResponse string
@@ -59,6 +61,10 @@ func (e *HTTPEvidence) HasStructured() bool // true when any structured field is
 ```
 
 ---
+
+## Baseline and redaction
+
+Set `Baseline` when the finding comes from comparing two responses: every formatter shows both exchanges. `enrich.RedactCredentials` masks both, credential headers, query parameters and body fields; pass `enrich.WithSecrets` to mask the values you sent wherever they appear.
 
 ## CustomEvidence
 

@@ -1,6 +1,8 @@
 package evidence
 
 type HTTPEvidence struct {
+	// Summary says in one line what the exchange shows.
+	Summary         string
 	RawRequest      string
 	RawResponse     string
 	RequestMethod   string
@@ -10,6 +12,9 @@ type HTTPEvidence struct {
 	ResponseHeaders map[string][]string
 	RequestBody     []byte
 	ResponseBody    []byte
+	// Baseline is the exchange this one was compared to, when the finding comes
+	// from a comparison. Its own Baseline is ignored.
+	Baseline *HTTPEvidence
 }
 
 func (e *HTTPEvidence) HasStructured() bool {
@@ -18,5 +23,5 @@ func (e *HTTPEvidence) HasStructured() bool {
 }
 
 func (e *HTTPEvidence) IsEmpty() bool {
-	return e.RawRequest == "" && e.RawResponse == "" && !e.HasStructured()
+	return e.Summary == "" && e.RawRequest == "" && e.RawResponse == "" && !e.HasStructured()
 }

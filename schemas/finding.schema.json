@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.cerberauth.com/reportx/v0.5.0/finding.schema.json",
+  "$id": "https://schemas.cerberauth.com/reportx/v0.6.0/finding.schema.json",
   "title": "reportx Finding",
   "description": "A single finding as emitted by reportx's JSON formatter (report findings array) and JSONL formatter (one per line).",
   "type": "object",
@@ -55,7 +55,12 @@
           }
         },
         "request_body": { "type": "string" },
-        "response_body": { "type": "string" }
+        "response_body": { "type": "string" },
+        "evidence": { "type": "string", "description": "What the exchange shows." },
+        "baseline": {
+          "description": "The exchange the decisive one was compared to.",
+          "type": "object"
+        }
       },
       "additionalProperties": true
     },

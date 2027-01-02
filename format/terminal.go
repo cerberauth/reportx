@@ -109,7 +109,7 @@ func (f *TerminalFormatter) Format(r *reportx.Report) ([]byte, error) {
 	f.writeScanStatus(w, r)
 
 	for _, sev := range severityOrder {
-		band := r.FindingsBySeverity(sev)
+		band := findingsBySeverity(r, sev)
 		if len(band) == 0 {
 			continue
 		}
@@ -189,16 +189,12 @@ func (f *TerminalFormatter) writeFinding(w *bytes.Buffer, fi reportx.Finding) {
 
 	switch ev := fi.Evidence.(type) {
 	case *evidence.HTTPEvidence:
-		if ev.HasStructured() {
-			if ev.RequestMethod != "" || ev.RequestURL != "" {
-				fmt.Fprintf(w, "    %s  %s %s", f.dim("Evidence: "), ev.RequestMethod, ev.RequestURL)
-				if ev.ResponseStatus != 0 {
-					fmt.Fprintf(w, " → %d", ev.ResponseStatus)
-				}
-				fmt.Fprintln(w)
-			} else if ev.ResponseStatus != 0 {
-				fmt.Fprintf(w, "    %s  HTTP %d\n", f.dim("Evidence: "), ev.ResponseStatus)
-			}
+		if ev.Summary != "" {
+			fmt.Fprintf(w, "    %s  %s\n", f.dim("Evidence: "), ev.Summary)
+		}
+		f.writeExchange(w, "Evidence: ", ev)
+		if ev.Baseline != nil {
+			f.writeExchange(w, "Baseline: ", ev.Baseline)
 		}
 	case *evidence.CustomEvidence:
 		if !ev.IsEmpty() {
@@ -234,6 +230,18 @@ func (f *TerminalFormatter) writeFinding(w *bytes.Buffer, fi reportx.Finding) {
 		}
 	}
 	fmt.Fprintln(w)
+}
+
+func (f *TerminalFormatter) writeExchange(w *bytes.Buffer, label string, ev *evidence.HTTPEvidence) {
+	if ev.RequestMethod != "" || ev.RequestURL != "" {
+		fmt.Fprintf(w, "    %s  %s %s", f.dim(label), ev.RequestMethod, ev.RequestURL)
+		if ev.ResponseStatus != 0 {
+			fmt.Fprintf(w, " → %d", ev.ResponseStatus)
+		}
+		fmt.Fprintln(w)
+	} else if ev.ResponseStatus != 0 {
+		fmt.Fprintf(w, "    %s  HTTP %d\n", f.dim(label), ev.ResponseStatus)
+	}
 }
 
 func wrapLines(text string, maxWidth int) []string {

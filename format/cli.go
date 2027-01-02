@@ -47,7 +47,7 @@ func NewFormatter(name string) (Formatter, error) {
 		return NewMarkdownFormatter(), nil
 	case FormatHTML:
 		return NewHTMLFormatter(), nil
-	case FormatTerminal, "text", "plain":
+	case FormatTerminal, textAlias, "plain":
 		return NewTerminalFormatter(), nil
 	case FormatJUnit:
 		return NewJUnitFormatter(), nil
@@ -57,6 +57,9 @@ func NewFormatter(name string) (Formatter, error) {
 		return nil, fmt.Errorf("unknown format %q: valid values are json, yaml, jsonl, sarif, markdown, html, terminal, junit, gitlab", name)
 	}
 }
+
+// textAlias is the other name of the terminal format.
+const textAlias = "text"
 
 type CLIFlags struct {
 	Format  string
@@ -76,7 +79,7 @@ func RegisterFlags(fs *flag.FlagSet) *CLIFlags {
 }
 
 func (f *CLIFlags) Formatter() (Formatter, error) {
-	if (FormatName(f.Format) == FormatTerminal || f.Format == "text" || f.Format == "plain") && f.NoColor {
+	if (FormatName(f.Format) == FormatTerminal || f.Format == textAlias || f.Format == "plain") && f.NoColor {
 		return NewTerminalFormatterNoColor(), nil
 	}
 	return NewFormatter(f.Format)

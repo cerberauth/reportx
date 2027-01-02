@@ -117,7 +117,7 @@ func (f *HTMLFormatter) Format(r *reportx.Report) ([]byte, error) {
 	writeScanStatusHTML(&buf, r)
 
 	for _, sev := range htmlSeverityOrder {
-		band := r.FindingsBySeverity(sev)
+		band := findingsBySeverity(r, sev)
 		if len(band) == 0 {
 			continue
 		}
@@ -213,15 +213,10 @@ func writeHTMLFinding(buf *bytes.Buffer, f reportx.Finding, color, referrerTag s
 	case *evidence.HTTPEvidence:
 		if !ev.IsEmpty() {
 			buf.WriteString("<details><summary>Evidence</summary>\n")
-			if ev.HasStructured() {
-				writeHTMLEvidenceStructured(buf, ev)
-			} else {
-				if ev.RawRequest != "" {
-					fmt.Fprintf(buf, "<pre>%s</pre>\n", html.EscapeString(ev.RawRequest))
-				}
-				if ev.RawResponse != "" {
-					fmt.Fprintf(buf, "<pre>%s</pre>\n", html.EscapeString(ev.RawResponse))
-				}
+			writeHTMLExchange(buf, ev)
+			if ev.Baseline != nil && !ev.Baseline.IsEmpty() {
+				buf.WriteString("<h4>Baseline</h4>\n")
+				writeHTMLExchange(buf, ev.Baseline)
 			}
 			buf.WriteString("</details>\n")
 		}
@@ -233,6 +228,21 @@ func writeHTMLFinding(buf *bytes.Buffer, f reportx.Finding, color, referrerTag s
 		}
 	}
 	buf.WriteString("</div>\n</details>\n")
+}
+
+func writeHTMLExchange(buf *bytes.Buffer, ev *evidence.HTTPEvidence) {
+	if ev.Summary != "" {
+		fmt.Fprintf(buf, "<p>%s</p>\n", html.EscapeString(ev.Summary))
+	}
+	if ev.HasStructured() {
+		writeHTMLEvidenceStructured(buf, ev)
+		return
+	}
+	for _, raw := range []string{ev.RawRequest, ev.RawResponse} {
+		if raw != "" {
+			fmt.Fprintf(buf, "<pre>%s</pre>\n", html.EscapeString(raw))
+		}
+	}
 }
 
 func writeHTMLEvidenceCustom(buf *bytes.Buffer, e *evidence.CustomEvidence) {
@@ -250,29 +260,16 @@ func writeHTMLEvidenceCustom(buf *bytes.Buffer, e *evidence.CustomEvidence) {
 
 func writeHTMLEvidenceStructured(buf *bytes.Buffer, e *evidence.HTTPEvidence) {
 	if e.RequestMethod != "" || e.RequestURL != "" {
-		method := html.EscapeString(e.RequestMethod)
-		u := html.EscapeString(e.RequestURL)
-		fmt.Fprintf(buf, "<pre>%s %s</pre>\n", method, u)
+		fmt.Fprintf(buf, "<pre>%s</pre>\n", html.EscapeString(e.RequestMethod+" "+e.RequestURL+"\n"+headerLines(e.RequestHeaders)))
+	}
+	if len(e.RequestBody) > 0 {
+		fmt.Fprintf(buf, "<pre>%s</pre>\n", html.EscapeString(string(e.RequestBody)))
 	}
 	if e.ResponseStatus != 0 {
 		fmt.Fprintf(buf, "<pre>HTTP %d</pre>\n", e.ResponseStatus)
 	}
 	if len(e.ResponseHeaders) > 0 {
-		buf.WriteString("<pre>")
-		keys := make([]string, 0, len(e.ResponseHeaders))
-		for k := range e.ResponseHeaders {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			for _, v := range e.ResponseHeaders[k] {
-				fmt.Fprintf(buf, "%s: %s\n", html.EscapeString(k), html.EscapeString(v))
-			}
-		}
-		buf.WriteString("</pre>\n")
-	}
-	if len(e.RequestBody) > 0 {
-		fmt.Fprintf(buf, "<pre>%s</pre>\n", html.EscapeString(string(e.RequestBody)))
+		fmt.Fprintf(buf, "<pre>%s</pre>\n", html.EscapeString(headerLines(e.ResponseHeaders)))
 	}
 	if len(e.ResponseBody) > 0 {
 		fmt.Fprintf(buf, "<pre>%s</pre>\n", html.EscapeString(string(e.ResponseBody)))
